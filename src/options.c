@@ -9646,8 +9646,8 @@ all_options_menucolors(strbuf_t *sbuf)
         tmp = arr[i-1];
         const char *sattr = attr2attrname(tmp->attr);
         const char *sclr = clr2colorname(tmp->color);
-        Sprintf(buf, "MENUCOLOR=\"%s\"=%s%s%s\n",
-                tmp->origstr,
+        Snprintf(buf, sizeof buf, "MENUCOLOR=\"%s\"=%s%s%s\n",
+                 tmp->origstr,
                 sclr,
                 (tmp->attr != ATR_NONE) ? "&" : "",
                 (tmp->attr != ATR_NONE) ? sattr : "");
@@ -9665,8 +9665,8 @@ all_options_msgtypes(strbuf_t *sbuf)
 
     while (tmp) {
         const char *mtype = msgtype2name(tmp->msgtype);
-        Sprintf(buf, "MSGTYPE=%s \"%s\"\n",
-                mtype, tmp->pattern);
+        Snprintf(buf, sizeof buf, "MSGTYPE=%s \"%s\"\n",
+                 mtype, tmp->pattern);
         strbuf_append(sbuf, buf);
         tmp = tmp->next;
     }
@@ -9679,8 +9679,8 @@ all_options_apes(strbuf_t *sbuf)
     char buf[BUFSZ];
 
     while (tmp) {
-        Sprintf(buf, "autopickup_exception=\"%c%s\"\n",
-                tmp->grab ? '<' : '>', tmp->pattern);
+        Snprintf(buf, sizeof buf, "autopickup_exception=\"%c%s\"\n",
+                 tmp->grab ? '<' : '>', tmp->pattern);
         strbuf_append(sbuf, buf);
         tmp = tmp->next;
     }
