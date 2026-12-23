@@ -17,9 +17,9 @@ COMPRESSBIN="/bin/gzip"
 # fixed data to copy (leave blank to skip)
 NH_GIT="/opt/build/nethack/NAO-5.x"
 # HACKDIR from include/config.h; aka nethack subdir inside chroot
-NHSUBDIR="nh500"
+NHSUBDIR="nh501"
 # VAR_PLAYGROUND from include/unixconf.h
-NH_VAR_PLAYGROUND="/nh500/var/"
+NH_VAR_PLAYGROUND="/nh501/var/"
 # END OF CONFIG
 ##############################################################################
 
@@ -43,7 +43,7 @@ findlibs()
 #
 # 🔴 NEVER `cp` over a file in a live chroot. `cp` opens the destination
 # O_TRUNC, so an existing file is briefly zero-length WHILE games hold it open:
-#   - every running nethack holds nh500/nhdat open (verified on e1, fd 3, all
+#   - every running nethack holds nh501/nhdat open (verified on e1, fd 3, all
 #     live games) and reads level/lua data from it for the whole session, so a
 #     truncating overwrite hands a live game a short read mid-play;
 #   - for anything mmap'd, a demand fault past the shortened EOF is SIGBUS, and
@@ -101,10 +101,10 @@ set -e
 umask 022
 
 echo "Creating inprogress and extrainfo directories"
-mkdir -p "$NAO_CHROOT/dgldir/inprogress-nh500"
-chown "$USRGRP" "$NAO_CHROOT/dgldir/inprogress-nh500"
-mkdir -p "$NAO_CHROOT/dgldir/extrainfo-nh500"
-chown "$USRGRP" "$NAO_CHROOT/dgldir/extrainfo-nh500"
+mkdir -p "$NAO_CHROOT/dgldir/inprogress-nh501"
+chown "$USRGRP" "$NAO_CHROOT/dgldir/inprogress-nh501"
+mkdir -p "$NAO_CHROOT/dgldir/extrainfo-nh501"
+chown "$USRGRP" "$NAO_CHROOT/dgldir/extrainfo-nh501"
 
 echo "Making $NAO_CHROOT/$NHSUBDIR"
 mkdir -p "$NAO_CHROOT/$NHSUBDIR"
