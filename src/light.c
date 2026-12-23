@@ -47,6 +47,7 @@ staticfn light_source *new_light_core(coordxy, coordxy,
                                     int, int, anything *) NONNULLPTRS;
 staticfn void delete_ls(light_source *);
 staticfn void discard_flashes(void);
+staticfn void discard_orphaned_lights(void);
 staticfn void write_ls(NHFILE *, light_source *);
 staticfn int maybe_write_ls(NHFILE *, int, boolean);
 staticfn unsigned whereis_mon(struct monst *, unsigned);
@@ -369,6 +370,60 @@ discard_flashes(void)
     }
 }
 
+/* A light source whose subject can no longer be found cannot be saved.
+   write_ls() detects that case and flags LSF_IS_PROBLEMATIC, but its handling
+   is an empty stub, so the entry is written anyway and relink_light_sources()
+   then panic()s on it unconditionally at every restore of the level holding
+   it -- and the panic save dies part-way, because write_ls() reads o_id
+   through the dangling pointer before find_oid() can reject it.
+
+   Drop such entries here instead, BEFORE the count and write passes, exactly
+   as discard_flashes() above drops camera flashes.  This placement is the
+   whole point: save_light_sources() writes a count from maybe_write_ls(...,
+   FALSE) and then writes the entries from maybe_write_ls(..., TRUE), and
+   maybe_write_ls() increments that count itself.  Skipping the write inside
+   write_ls() would leave the count including an entry the file does not
+   contain -- a silently corrupt save, and one that still satisfies the
+   actual != count panic in the caller.  Removing the entry from the list
+   makes both passes agree by construction.
+
+   The predicate is the one write_ls() and light_sources_sanity_check()
+   already use, so this changes what happens to entries the game already
+   classifies as broken; it does not reclassify anything. */
+staticfn void
+discard_orphaned_lights(void)
+{
+    light_source *ls, *nxt_ls;
+    struct obj *otmp;
+    struct monst *mtmp;
+    unsigned monloc;
+    boolean orphaned;
+
+    for (ls = gl.light_base; ls; ls = nxt_ls) {
+        nxt_ls = ls->next;
+        /* LSF_NEEDS_FIXUP means id holds an o_id/m_id awaiting relink, not a
+           pointer; there is nothing to dereference and nothing to check */
+        if ((ls->flags & LSF_NEEDS_FIXUP) != 0)
+            continue;
+        orphaned = FALSE;
+        if (ls->type == LS_OBJECT) {
+            if ((otmp = ls->id.a_obj) != 0
+                && find_oid(otmp->o_id) != otmp)
+                orphaned = TRUE;
+        } else if (ls->type == LS_MONSTER) {
+            if ((mtmp = (struct monst *) ls->id.a_monst) != 0
+                && ((monloc = whereis_mon(mtmp, FM_EVERYWHERE)) == 0
+                    || find_mid(mtmp->m_id, monloc) != mtmp))
+                orphaned = TRUE;
+        }
+        if (orphaned) {
+            impossible("discarding orphaned light source (type %d)",
+                       ls->type);
+            delete_ls(ls);
+        }
+    }
+}
+
 /* (mon->mx == 0) implies migrating */
 #define mon_is_local(mon) ((mon)->mx > 0)
 
@@ -428,6 +483,9 @@ save_light_sources(NHFILE *nhfp, int range)
        in the midst of a panic save and they wouldn't be useful after
        restore so just throw any that are present away */
     discard_flashes();
+    /* and any whose object or monster has gone away: unwritable, and fatal
+       at restore if written -- must happen before the count pass below */
+    discard_orphaned_lights();
     gv.vision_full_recalc = 0;
 
     if (update_file(nhfp)) {
