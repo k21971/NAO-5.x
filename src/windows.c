@@ -1,4 +1,4 @@
-/* NetHack 5.0	windows.c	$NHDT-Date: 1781973074 2026/06/20 16:31:14 $  $NHDT-Branch: NetHack-5.0 $:$NHDT-Revision: 1.147 $ */
+/* $NHDT-Header: NetHack 5.0 windows.c 2026/09/30_14:47:34 NetHack-5.0:1.153 $ */
 /* Copyright (c) D. Cohrs, 1993. */
 /* NetHack may be freely redistributed.  See license for details. */
 
@@ -7,6 +7,9 @@
 #include <sys/stat.h> /* extrainfo-file chmod() */
 #endif
 #include "dlb.h"
+#ifdef DUMPLOG
+#include <errno.h>
+#endif
 #ifdef TTY_GRAPHICS
 #include "wintty.h"
 #endif
@@ -23,7 +26,8 @@ extern void win_X11_init(int);
 extern struct window_procs Qt_procs;
 #endif
 #ifdef GEM_GRAPHICS
-/*#include "wingem.h"*/
+extern struct window_procs Gem_procs;
+extern void win_Gem_init(int);
 #endif
 #ifdef MAC68K
 extern struct window_procs mac_procs;
@@ -1191,7 +1195,7 @@ dump_fmtstr(
                 else
                     Strcpy(tmpbuf, "{current date+time}");
                 break;
-            case 'v': /* version, eg. "5.0.0,-0" */
+            case 'v': /* version, eg. "5.0.1,-0" */
                 Sprintf(tmpbuf, "%s", version_string(verbuf, sizeof verbuf));
                 break;
             case 'u': /* UID */
@@ -1260,7 +1264,21 @@ dump_open_log(time_t now)
 #else
     fname = dump_fmtstr(DUMPLOG_FILE, buf, TRUE);
 #endif
-    dumplog_file = fopen(fname, "w");
+    /* must be fcreate_userfile because it is semi-common to write the dumplog
+       to /tmp, and in that case, if not for the _userfile, a user could place
+       a symlink at the location the dumplog is about to be written to in
+       order to trick NetHack into overwriting arbitrary files with a
+       dumplog; or if opened with "w", trick it into overwriting one of the
+       current player's files */
+    dumplog_file = fcreate_userfile(fname);
+    if (!dumplog_file) {
+        char reason[BUFSZ + QBUFSZ];
+
+        /* only the administrator can do anything about this */
+        Snprintf(reason, sizeof reason, "can't create \"%s\": %s", fname,
+                 strerror(errno));
+        paniclog("dumplog", reason);
+    }
     dumplog_windowprocs_backup = windowprocs;
 
 #else /*!DUMPLOG*/
@@ -1459,8 +1477,13 @@ has_color(int color)
     return (iflags.use_color && windowprocs.name
             && (windowprocs.wincap & WC_COLOR) && windowprocs.has_color[color]
 #ifdef TTY_GRAPHICS
-#if defined(TERMLIB) && !defined(NO_TERMS)
+#if defined(TERMLIB)
+#if !defined(NO_TERMS) || defined(WIN32CON)
+#if defined(WIN32CON)
+             && !gn.no_terms
+#endif
              && (hilites[color] != 0)
+#endif
 #endif
 #endif
     );
@@ -1517,6 +1540,10 @@ decode_glyph(const char *str, int *glyph_ptr)
             } else
                 break;
         }
+        /* the glyph comes from player text and indexes glyphmap[]; reject
+           an out-of-range value so the caller renders literal text */
+        if (*glyph_ptr < 0 || *glyph_ptr >= MAX_GLYPH)
+            return 0;
         return retval;
     }
     return 0;
