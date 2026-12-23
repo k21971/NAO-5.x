@@ -19,14 +19,13 @@ endif
 # =========================================
 ifeq "$(WHICH_OS)" "Linux"
 
-PREFIX ?=/opt/nethack/nethack.alt.org
-HACKDIR ?=/nh500
-INSTDIR ?=$(PREFIX)$(HACKDIR)
-VARDIR ?=$(INSTDIR)/var
+HACKDIR ?=$(PREFIX)/playground
+INSTDIR ?=$(HACKDIR)
+VARDIR ?=$(HACKDIR)
 
-GAMEPERM ?= 0755
+GAMEPERM ?= 0700
 VARFILEPERM ?= 0600
-VARDIRPERM ?= 0755
+VARDIRPERM ?= 0700
 
 else   # macOS
 #
